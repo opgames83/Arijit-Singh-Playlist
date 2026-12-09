@@ -111,6 +111,9 @@ function loadSong(index, autoplay = false) {
   songName.textContent = song.title;
   resetProgress();
 
+  // Gaana load hote hi mute rakho taaki ad ka 1st second bhi sunai na de
+  player.mute();
+
   if (autoplay) {
     player.loadVideoById(song.id);
   } else {
@@ -153,7 +156,8 @@ function checkAdStatus() {
   const videoData = player.getVideoData();
   const expectedId = songs[currentSong]?.id;
 
-  if (videoData && videoData.video_id && videoData.video_id !== expectedId) {
+  // Agar video_id abhi load nahi hua ya song ID se alag hai (ad/random promo song)
+  if (!videoData || !videoData.video_id || videoData.video_id !== expectedId) {
     if (!isAdPlaying) {
       isAdPlaying = true;
       player.mute();
@@ -161,7 +165,8 @@ function checkAdStatus() {
     }
     return true;
   } else {
-    if (isAdPlaying) {
+    // Actual song confirm hone par hi awaaz on hogi
+    if (isAdPlaying || player.isMuted()) {
       isAdPlaying = false;
       player.unMute();
       player.setVolume(Number(volumeInput.value));
