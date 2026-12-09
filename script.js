@@ -1,9 +1,9 @@
-const songs = [
-  { title: "Apna Bana Le", src: "Songs/1. Apna Bana Le.mp3" },
-  { title: "Zaalima", src: "Songs/2. Zaalima.mp3" },
-  { title: "Phir Bhi Tumko Chaahunga", src: "Songs/3. Phir Bhi Tumko Chaahunga.mp3" },
-  { title: "Naina", src: "Songs/4. Naina.mp3" },
-  { title: "Aaj Se Teri", src: "Songs/5. Aaj Se Teri.mp3" }
+let songs = [
+  { title: "Apna Bana Le", file: "1. Apna Bana Le.mp3" },
+  { title: "Zaalima", file: "2. Zaalima.mp3" },
+  { title: "Phir Bhi Tumko Chaahunga", file: "3. Phir Bhi Tumko Chaahunga.mp3" },
+  { title: "Naina", file: "4. Naina.mp3" },
+  { title: "Aaj Se Teri", file: "5. Aaj Se Teri.mp3" }
 ];
 
 const PLAY_ICON = `<img src="https://png.pngtree.com/png-vector/20190419/ourmid/pngtree-vector-play-icon-png-image_956416.jpg" alt="Play">`;
@@ -13,6 +13,9 @@ const audio = new Audio();
 audio.preload = "metadata";
 
 let currentSong = 0;
+let candidatePaths = [];
+let pathAttempt = 0;
+let shouldAutoplay = false;
 
 const playButton = document.getElementById("play");
 const previousButton = document.getElementById("previous");
@@ -23,38 +26,95 @@ const progress = document.getElementById("progress");
 const currentTime = document.getElementById("current-time");
 const duration = document.getElementById("duration");
 const songName = document.getElementById("song-name");
+const pickerBox = document.getElementById("picker-box");
+const pickFolderBtn = document.getElementById("pick-folder-btn");
+const folderInput = document.getElementById("folder-input");
+
+function getCandidatePaths(song) {
+  if (song.blobUrl) {
+    return [song.blobUrl];
+  }
+  return [
+    `Songs/${song.file}`,
+    `songs/${song.file}`,
+    `Songs/Songs/${song.file}`,
+    song.file
+  ];
+}
+
+function tryLoadCurrentCandidate() {
+  if (pathAttempt >= candidatePaths.length) {
+    songName.textContent = `Songs folder nahi mila — neeche button se folder select karein`;
+    pickerBox.hidden = false;
+    playButton.innerHTML = PLAY_ICON;
+    playButton.setAttribute("aria-label", "Play");
+    return;
+  }
+
+  const rawPath = candidatePaths[pathAttempt];
+  audio.src = rawPath.startsWith("blob:") ? rawPath : encodeURI(rawPath);
+  audio.load();
+
+  if (shouldAutoplay) {
+    audio.play().catch(err => {
+      console.warn("Playback waiting or failed on path:", rawPath, err);
+    });
+  }
+}
 
 function loadSong(index, autoplay = false) {
   if (!songs[index]) return;
 
   currentSong = index;
+  shouldAutoplay = autoplay;
+  pathAttempt = 0;
+
   const song = songs[currentSong];
+  candidatePaths = getCandidatePaths(song);
 
   songName.textContent = song.title;
   resetProgress();
 
-  // encodeURI spaces aur special characters ko GitHub URLs ke liye safe banata hai
-  audio.src = encodeURI(song.src);
-  audio.load();
-
-  if (autoplay) {
-    audio.play().catch(err => {
-      console.error("Playback error:", err);
-      playButton.innerHTML = PLAY_ICON;
-      playButton.setAttribute("aria-label", "Play");
-    });
-  } else {
+  if (!autoplay) {
     playButton.innerHTML = PLAY_ICON;
     playButton.setAttribute("aria-label", "Play");
   }
+
+  tryLoadCurrentCandidate();
 }
+
+pickFolderBtn.addEventListener("click", () => {
+  folderInput.click();
+});
+
+folderInput.addEventListener("change", event => {
+  const files = Array.from(event.target.files || [])
+    .filter(f => f.type.startsWith("audio/") || f.name.toLowerCase().endsWith(".mp3"))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  if (!files.length) {
+    songName.textContent = "Selected folder mein koi MP3 file nahi mili.";
+    return;
+  }
+
+  songs = files.map(file => ({
+    title: file.name.replace(/^\d+\.\s*/, "").replace(/\.[^/.]+$/, ""),
+    file: file.name,
+    blobUrl: URL.createObjectURL(file)
+  }));
+
+  pickerBox.hidden = true;
+  loadSong(0, true);
+});
 
 playButton.addEventListener("click", () => {
   if (audio.paused) {
+    shouldAutoplay = true;
     audio.play().catch(err => {
       console.error("Playback error:", err);
     });
   } else {
+    shouldAutoplay = false;
     audio.pause();
   }
 });
@@ -72,8 +132,10 @@ volumeInput.addEventListener("input", () => {
 });
 
 audio.addEventListener("play", () => {
+  pickerBox.hidden = true;
   playButton.innerHTML = PAUSE_ICON;
   playButton.setAttribute("aria-label", "Pause");
+  songName.textContent = songs[currentSong].title;
 });
 
 audio.addEventListener("pause", () => {
@@ -88,6 +150,7 @@ audio.addEventListener("ended", () => {
 });
 
 audio.addEventListener("loadedmetadata", () => {
+  pickerBox.hidden = true;
   if (Number.isFinite(audio.duration)) {
     duration.textContent = formatTime(audio.duration);
   }
@@ -96,8 +159,9 @@ audio.addEventListener("loadedmetadata", () => {
 audio.addEventListener("timeupdate", updateProgress);
 
 audio.addEventListener("error", () => {
-  console.error("Audio file load error:", songs[currentSong]?.src);
-  songName.textContent = `Could not load "${songs[currentSong]?.title}" — check Songs folder`;
+  console.warn("Could not load path:", candidatePaths[pathAttempt]);
+  pathAttempt += 1;
+  tryLoadCurrentCandidate();
 });
 
 function resetProgress() {
@@ -171,6 +235,5 @@ function formatTime(seconds) {
   return `${minutes}:${String(remaining).padStart(2, "0")}`;
 }
 
-// Initial setup
 audio.volume = Number(volumeInput.value) / 100;
 loadSong(0, false);

@@ -77,6 +77,27 @@ main {
   color: rgba(255,255,255,.78);
 }
 
+.picker-box {
+  margin-top: 14px;
+}
+
+.pick-btn {
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.16);
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  transition: background .2s ease, transform .2s ease;
+}
+
+.pick-btn:hover {
+  background: rgba(255,255,255,.28);
+  transform: scale(1.04);
+}
+
 .controls-box {
   width: min(760px, 100%);
   padding: 18px 22px;
