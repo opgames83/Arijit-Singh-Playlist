@@ -77,26 +77,6 @@ main {
   color: rgba(255,255,255,.78);
 }
 
-/*
-  YouTube's minimum player viewport is 200x200.
-  Do NOT use 1px x 1px.
-*/
-.youtube-host {
-  position: fixed;
-  left: -10000px;
-  top: -10000px;
-  width: 200px;
-  height: 200px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-#youtube-player {
-  width: 200px;
-  height: 200px;
-}
-
 .controls-box {
   width: min(760px, 100%);
   padding: 18px 22px;
