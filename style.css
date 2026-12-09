@@ -118,6 +118,9 @@ main {
   flex: 0 0 auto;
   width: 45px;
   height: 45px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 50%;
   background: rgba(255,255,255,.10);
@@ -149,7 +152,15 @@ main {
   height: 52px;
   background: #fff;
   color: #000;
-  font-size: 20px;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.controls-box .play-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 .progress-area {
@@ -259,6 +270,7 @@ main {
   .controls-box .play-button {
     width: 48px;
     height: 48px;
+    padding: 9px;
   }
 
   .progress-area {
@@ -289,6 +301,7 @@ main {
   .controls-box .play-button {
     width: 45px;
     height: 45px;
+    padding: 8px;
   }
 
   .volume-area input {

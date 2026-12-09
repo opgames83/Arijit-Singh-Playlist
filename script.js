@@ -6,6 +6,9 @@ const songs = [
   { title: "Aaj Se Teri", id: "1E-ZSGWK6g0" }
 ];
 
+const PLAY_ICON = `<img src="https://png.pngtree.com/png-vector/20190419/ourmid/pngtree-vector-play-icon-png-image_956416.jpg" alt="Play">`;
+const PAUSE_ICON = `<img src="https://cdn-icons-png.flaticon.com/512/10149/10149821.png" alt="Pause">`;
+
 let player = null;
 let currentSong = 0;
 let playerReady = false;
@@ -144,14 +147,12 @@ volumeInput.addEventListener("input", () => {
   }
 });
 
-// Check karta hai ki abhi ad chal raha hai ya actual song
 function checkAdStatus() {
   if (!playerReady || typeof player.getVideoData !== "function") return false;
 
   const videoData = player.getVideoData();
   const expectedId = songs[currentSong]?.id;
 
-  // Agar video_id present hai aur humare song ID se alag hai, toh ad chal raha hai
   if (videoData && videoData.video_id && videoData.video_id !== expectedId) {
     if (!isAdPlaying) {
       isAdPlaying = true;
@@ -175,7 +176,7 @@ function onPlayerStateChange(event) {
 
   switch (event.data) {
     case YT.PlayerState.PLAYING:
-      playButton.textContent = "❚❚";
+      playButton.innerHTML = PAUSE_ICON;
       playButton.setAttribute("aria-label", "Pause");
       checkAdStatus();
       startProgress();
@@ -183,13 +184,12 @@ function onPlayerStateChange(event) {
 
     case YT.PlayerState.PAUSED:
     case YT.PlayerState.CUED:
-      playButton.textContent = "▶";
+      playButton.innerHTML = PLAY_ICON;
       playButton.setAttribute("aria-label", "Play");
       stopProgress();
       break;
 
     case YT.PlayerState.ENDED:
-      // Agar ad khatam hua hai toh next song skip mat karo, main song chalne do
       if (isAdPlaying) {
         isAdPlaying = false;
         player.unMute();
@@ -198,7 +198,7 @@ function onPlayerStateChange(event) {
         return;
       }
 
-      playButton.textContent = "▶";
+      playButton.innerHTML = PLAY_ICON;
       playButton.setAttribute("aria-label", "Play");
       stopProgress();
       loadSong((currentSong + 1) % songs.length, true);
@@ -225,7 +225,6 @@ function onPlayerError(event) {
 
   songName.textContent = messages[event.data] || "Error playing song — skipping...";
 
-  // Agar playlist mein 1 se zyada gaane hain toh 1.5s baad next song play karega
   if (songs.length > 1 && [5, 100, 101, 150].includes(event.data)) {
     setTimeout(() => {
       loadSong((currentSong + 1) % songs.length, true);
@@ -263,7 +262,6 @@ function resetProgress() {
 function updateProgress() {
   if (!playerReady || !player) return;
 
-  // Har tick par check karega ki ad khatam hua ya nahi
   if (checkAdStatus()) return;
 
   const current = Number(player.getCurrentTime()) || 0;
