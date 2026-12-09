@@ -1,0 +1,303 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #000;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.background {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.75)),
+    url("https://wallpapercave.com/wp/wp8130764.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.background::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    transparent 0%,
+    rgba(0,0,0,.15) 45%,
+    rgba(0,0,0,.65) 100%
+  );
+}
+
+main {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(24px, 6vh, 60px) 16px 24px;
+}
+
+.hero {
+  width: 100%;
+  text-align: center;
+  margin-top: 3vh;
+}
+
+.hero h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(36px, 7vw, 78px);
+  line-height: 1.08;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-shadow: 0 5px 25px rgba(0,0,0,.9);
+}
+
+.hero p {
+  margin-top: 10px;
+  font-size: clamp(13px, 2vw, 15px);
+  color: rgba(255,255,255,.78);
+}
+
+/*
+  YouTube's minimum player viewport is 200x200.
+  Do NOT use 1px x 1px.
+*/
+.youtube-host {
+  position: fixed;
+  left: -10000px;
+  top: -10000px;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#youtube-player {
+  width: 200px;
+  height: 200px;
+}
+
+.controls-box {
+  width: min(760px, 100%);
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  border-radius: 28px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.22);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow:
+    0 15px 50px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(255,255,255,.18);
+}
+
+.controls-box button {
+  flex: 0 0 auto;
+  width: 45px;
+  height: 45px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255,255,255,.10);
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform .2s ease, background .2s ease, opacity .2s ease;
+}
+
+.controls-box button:hover:not(:disabled) {
+  background: rgba(255,255,255,.23);
+  transform: scale(1.07);
+}
+
+.controls-box button:active:not(:disabled) {
+  transform: scale(.92);
+}
+
+.controls-box button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.controls-box .play-button {
+  width: 52px;
+  height: 52px;
+  background: #fff;
+  color: #000;
+  font-size: 20px;
+}
+
+.progress-area {
+  flex: 1 1 260px;
+  min-width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: rgba(255,255,255,.65);
+}
+
+.progress-container {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.progress-container::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-radius: 20px;
+  background: rgba(255,255,255,.20);
+}
+
+.progress {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 0%;
+  height: 5px;
+  border-radius: 20px;
+  background: #fff;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.progress-container:focus-visible::before {
+  box-shadow: 0 0 0 2px rgba(255,255,255,.8);
+}
+
+.volume-area {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+
+.volume-area span {
+  font-size: 17px;
+}
+
+.volume-area input {
+  width: 85px;
+  cursor: pointer;
+  accent-color: #fff;
+  touch-action: manipulation;
+}
+
+.volume-area input:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.footer {
+  font-size: 11px;
+  color: rgba(255,255,255,.55);
+  text-align: center;
+}
+
+@media (max-width: 650px) {
+  main {
+    padding: 24px 10px max(20px, env(safe-area-inset-bottom));
+    gap: 18px;
+  }
+
+  .hero {
+    margin-top: 2vh;
+  }
+
+  .hero h1 {
+    font-size: clamp(30px, 10vw, 42px);
+    letter-spacing: 1px;
+  }
+
+  .controls-box {
+    padding: 12px;
+    gap: 7px;
+    border-radius: 22px;
+  }
+
+  .controls-box button {
+    width: 42px;
+    height: 42px;
+    font-size: 17px;
+  }
+
+  .controls-box .play-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  .progress-area {
+    order: 5;
+    flex-basis: 100%;
+    min-width: 100%;
+  }
+
+  .volume-area {
+    margin-left: auto;
+  }
+
+  .volume-area input {
+    width: 75px;
+  }
+}
+
+@media (max-width: 380px) {
+  .controls-box {
+    padding: 10px;
+  }
+
+  .controls-box button {
+    width: 39px;
+    height: 39px;
+  }
+
+  .controls-box .play-button {
+    width: 45px;
+    height: 45px;
+  }
+
+  .volume-area input {
+    width: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .controls-box button {
+    transition: none;
+  }
+}
