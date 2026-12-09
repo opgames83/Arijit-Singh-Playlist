@@ -11,6 +11,7 @@ let currentSong = 0;
 let playerReady = false;
 let progressTimer = null;
 let apiStarted = false;
+let isAdPlaying = false;
 
 const playButton = document.getElementById("play");
 const previousButton = document.getElementById("previous");
@@ -31,13 +32,6 @@ function setControlsEnabled(enabled) {
 
 setControlsEnabled(false);
 
-/*
- * YouTube API loader.
- *
- * We intentionally load the API from JavaScript so that there is only
- * one API script and one callback. This avoids duplicate callbacks and
- * race conditions in Live Preview.
- */
 function loadYouTubeAPI() {
   if (window.YT && typeof window.YT.Player === "function") {
     createPlayer();
@@ -45,7 +39,6 @@ function loadYouTubeAPI() {
   }
 
   if (apiStarted) return;
-
   apiStarted = true;
 
   window.onYouTubeIframeAPIReady = function () {
@@ -57,13 +50,12 @@ function loadYouTubeAPI() {
   };
 
   const script = document.createElement("script");
-
   script.src = "https://www.youtube.com/iframe_api";
   script.async = true;
 
   script.onerror = function () {
     showError(
-      "YouTube could not be loaded. Open the site through a local web server and check that YouTube is reachable."
+      "YouTube could not be loaded. Check your internet connection."
     );
   };
 
@@ -77,25 +69,14 @@ function createPlayer() {
     player = new YT.Player("youtube-player", {
       width: "200",
       height: "200",
-
+      host: "https://www.youtube-nocookie.com",
       playerVars: {
         controls: 0,
         playsinline: 1,
         rel: 0,
-
-        /*
-         * IMPORTANT:
-         * The origin is the page's actual origin.
-         * Do not hard-code youtube.com here.
-         */
         origin: window.location.origin,
-
-        /*
-         * Helps YouTube identify the page containing the player.
-         */
         widget_referrer: window.location.href
       },
-
       events: {
         onReady: onPlayerReady,
         onStateChange: onPlayerStateChange,
@@ -111,13 +92,9 @@ function createPlayer() {
 
 function onPlayerReady() {
   playerReady = true;
-
   setControlsEnabled(true);
-
   player.setVolume(Number(volumeInput.value));
-
   loadSong(0, false);
-
   songName.textContent = songs[currentSong].title;
 }
 
@@ -125,11 +102,10 @@ function loadSong(index, autoplay = false) {
   if (!playerReady || !songs[index]) return;
 
   currentSong = index;
-
+  isAdPlaying = false;
   const song = songs[currentSong];
 
   songName.textContent = song.title;
-
   resetProgress();
 
   if (autoplay) {
@@ -143,7 +119,6 @@ playButton.addEventListener("click", () => {
   if (!playerReady) return;
 
   const state = player.getPlayerState();
-
   if (state === YT.PlayerState.PLAYING) {
     player.pauseVideo();
   } else {
@@ -153,24 +128,47 @@ playButton.addEventListener("click", () => {
 
 nextButton.addEventListener("click", () => {
   if (!playerReady) return;
-
   loadSong((currentSong + 1) % songs.length, true);
 });
 
 previousButton.addEventListener("click", () => {
   if (!playerReady) return;
-
-  loadSong(
-    (currentSong - 1 + songs.length) % songs.length,
-    true
-  );
+  loadSong((currentSong - 1 + songs.length) % songs.length, true);
 });
 
 volumeInput.addEventListener("input", () => {
   if (!playerReady) return;
-
-  player.setVolume(Number(volumeInput.value));
+  if (!isAdPlaying) {
+    player.unMute();
+    player.setVolume(Number(volumeInput.value));
+  }
 });
+
+// Check karta hai ki abhi ad chal raha hai ya actual song
+function checkAdStatus() {
+  if (!playerReady || typeof player.getVideoData !== "function") return false;
+
+  const videoData = player.getVideoData();
+  const expectedId = songs[currentSong]?.id;
+
+  // Agar video_id present hai aur humare song ID se alag hai, toh ad chal raha hai
+  if (videoData && videoData.video_id && videoData.video_id !== expectedId) {
+    if (!isAdPlaying) {
+      isAdPlaying = true;
+      player.mute();
+      songName.textContent = `${songs[currentSong].title} (Ad muted...)`;
+    }
+    return true;
+  } else {
+    if (isAdPlaying) {
+      isAdPlaying = false;
+      player.unMute();
+      player.setVolume(Number(volumeInput.value));
+      songName.textContent = songs[currentSong].title;
+    }
+    return false;
+  }
+}
 
 function onPlayerStateChange(event) {
   if (!playerReady) return;
@@ -179,6 +177,7 @@ function onPlayerStateChange(event) {
     case YT.PlayerState.PLAYING:
       playButton.textContent = "❚❚";
       playButton.setAttribute("aria-label", "Pause");
+      checkAdStatus();
       startProgress();
       break;
 
@@ -190,43 +189,48 @@ function onPlayerStateChange(event) {
       break;
 
     case YT.PlayerState.ENDED:
+      // Agar ad khatam hua hai toh next song skip mat karo, main song chalne do
+      if (isAdPlaying) {
+        isAdPlaying = false;
+        player.unMute();
+        player.setVolume(Number(volumeInput.value));
+        songName.textContent = songs[currentSong].title;
+        return;
+      }
+
       playButton.textContent = "▶";
       playButton.setAttribute("aria-label", "Play");
       stopProgress();
-
-      loadSong(
-        (currentSong + 1) % songs.length,
-        true
-      );
+      loadSong((currentSong + 1) % songs.length, true);
       break;
   }
 }
 
 function onAutoplayBlocked() {
-  console.log("Browser blocked automatic playback. User Play button remains available.");
+  console.log("Browser blocked automatic playback.");
 }
 
 function onPlayerError(event) {
   const messages = {
     2: "Invalid YouTube video ID.",
-    5: "This video cannot be played in the HTML5 player.",
-    100: "This YouTube video is unavailable.",
-    101: "This video does not allow embedded playback.",
-    150: "This video does not allow embedded playback.",
-    153: "YouTube did not receive the required page identification."
+    5: "HTML5 player error — skipping to next song...",
+    100: "Video unavailable — skipping...",
+    101: "Embed restricted — skipping to next song...",
+    150: "Embed restricted — skipping to next song...",
+    153: "Page identification error."
   };
 
-  console.error(
-    "YouTube player error:",
-    event.data,
-    songs[currentSong]?.title
-  );
-
+  console.error("YouTube player error:", event.data, songs[currentSong]?.title);
   stopProgress();
 
-  songName.textContent =
-    messages[event.data] ||
-    "This song could not be played.";
+  songName.textContent = messages[event.data] || "Error playing song — skipping...";
+
+  // Agar playlist mein 1 se zyada gaane hain toh 1.5s baad next song play karega
+  if (songs.length > 1 && [5, 100, 101, 150].includes(event.data)) {
+    setTimeout(() => {
+      loadSong((currentSong + 1) % songs.length, true);
+    }, 1500);
+  }
 }
 
 function showError(message) {
@@ -259,39 +263,29 @@ function resetProgress() {
 function updateProgress() {
   if (!playerReady || !player) return;
 
+  // Har tick par check karega ki ad khatam hua ya nahi
+  if (checkAdStatus()) return;
+
   const current = Number(player.getCurrentTime()) || 0;
   const total = Number(player.getDuration()) || 0;
 
   if (total <= 0) return;
 
-  const percent = Math.min(
-    100,
-    Math.max(0, (current / total) * 100)
-  );
+  const percent = Math.min(100, Math.max(0, (current / total) * 100));
 
   progress.style.width = `${percent}%`;
-
   currentTime.textContent = formatTime(current);
   duration.textContent = formatTime(total);
-
-  progressContainer.setAttribute(
-    "aria-valuenow",
-    String(Math.round(percent))
-  );
+  progressContainer.setAttribute("aria-valuenow", String(Math.round(percent)));
 }
 
 function seekFromClientX(clientX) {
-  if (!playerReady || !player) return;
+  if (!playerReady || !player || isAdPlaying) return;
 
   const rect = progressContainer.getBoundingClientRect();
-
   if (!rect.width) return;
 
-  const percent = Math.min(
-    1,
-    Math.max(0, (clientX - rect.left) / rect.width)
-  );
-
+  const percent = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
   const total = Number(player.getDuration()) || 0;
 
   if (total > 0) {
@@ -302,11 +296,8 @@ function seekFromClientX(clientX) {
 
 progressContainer.addEventListener("pointerdown", event => {
   if (!playerReady) return;
-
   event.preventDefault();
-
   seekFromClientX(event.clientX);
-
   if (progressContainer.setPointerCapture) {
     progressContainer.setPointerCapture(event.pointerId);
   }
@@ -315,48 +306,34 @@ progressContainer.addEventListener("pointerdown", event => {
 progressContainer.addEventListener("pointermove", event => {
   if (!playerReady) return;
   if ((event.buttons & 1) !== 1) return;
-
   seekFromClientX(event.clientX);
 });
 
 progressContainer.addEventListener("keydown", event => {
-  if (!playerReady || !player) return;
+  if (!playerReady || !player || isAdPlaying) return;
 
   const total = Number(player.getDuration()) || 0;
   if (total <= 0) return;
 
   let target = Number(player.getCurrentTime()) || 0;
 
-  if (event.key === "ArrowRight") {
-    target += 5;
-  } else if (event.key === "ArrowLeft") {
-    target -= 5;
-  } else if (event.key === "Home") {
-    target = 0;
-  } else if (event.key === "End") {
-    target = total;
-  } else {
-    return;
-  }
+  if (event.key === "ArrowRight") target += 5;
+  else if (event.key === "ArrowLeft") target -= 5;
+  else if (event.key === "Home") target = 0;
+  else if (event.key === "End") target = total;
+  else return;
 
   event.preventDefault();
-
   target = Math.min(total, Math.max(0, target));
-
   player.seekTo(target, true);
   updateProgress();
 });
 
 function formatTime(seconds) {
   seconds = Math.floor(Number(seconds) || 0);
-
   const minutes = Math.floor(seconds / 60);
   const remaining = seconds % 60;
-
   return `${minutes}:${String(remaining).padStart(2, "0")}`;
 }
 
-/*
- * Start only after the page has loaded.
- */
 window.addEventListener("load", loadYouTubeAPI);
